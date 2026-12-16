@@ -1,0 +1,109 @@
+# Acme's employee agents on ThunderID. `docker compose up --build`, then open the portal.
+# Only the portal, the log console and ThunderID are published, and only on 127.0.0.1; the agents and
+# the HR and IT servers talk to each other on the Compose network.
+
+x-node: &node
+  build: .
+  restart: unless-stopped
+  environment: &node-env
+    THUNDERID_PUBLIC_URL: http://localhost:${THUNDERID_PORT:-8090}
+    THUNDERID_INTERNAL_URL: http://thunderid:8090
+    LOG_CONSOLE_URL: http://log-console:3100
+    LOG_KEY: ${LOG_KEY:-log-key-change-me}
+    LOG_CLAIMS: ${LOG_CLAIMS:-short}
+    LOG_FORMAT: ${LOG_FORMAT:-text}
+
+services:
+  thunderid:
+    image: ghcr.io/thunder-id/thunderid-gateway:2.0.0-m2
+    entrypoint: ["bash", "/sample/entrypoint.sh"]
+    environment:
+      THUNDERID_PUBLIC_URL: http://localhost:${THUNDERID_PORT:-8090}
+      PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Acme@2026}
+      HR_AGENT_CLIENT_SECRET: ${HR_AGENT_CLIENT_SECRET:-hr-agent-secret-change-me}
+      IT_AGENT_CLIENT_SECRET: ${IT_AGENT_CLIENT_SECRET:-it-agent-secret-change-me}
+    volumes:
+      - ./thunderid/entrypoint.sh:/sample/entrypoint.sh:ro
+      - ./thunderid/acme.yaml:/sample/acme.yaml:ro
+    ports:
+      - "127.0.0.1:${THUNDERID_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8090/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
+
+  log-console:
+    <<: *node
+    command: ["node", "log-console/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "3100"
+    ports:
+      - "127.0.0.1:${LOG_CONSOLE_PORT:-3100}:3100"
+
+  hr-server:
+    <<: *node
+    command: ["node", "hr-server/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "8000"
+    depends_on:
+      thunderid: { condition: service_healthy }
+
+  it-server:
+    <<: *node
+    command: ["node", "it-server/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "8001"
+    depends_on:
+      thunderid: { condition: service_healthy }
+
+  it-agent:
+    <<: *node
+    command: ["node", "it-agent/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "5002"
+      CLIENT_SECRET: ${IT_AGENT_CLIENT_SECRET:-it-agent-secret-change-me}
+      IT_MCP_URL: http://it-server:8001/mcp
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+    depends_on:
+      thunderid: { condition: service_healthy }
+
+  hr-agent:
+    <<: *node
+    command: ["node", "hr-agent/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "5001"
+      PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      CLIENT_SECRET: ${HR_AGENT_CLIENT_SECRET:-hr-agent-secret-change-me}
+      HR_MCP_URL: http://hr-server:8000/mcp
+      IT_MCP_URL: http://it-server:8001/mcp
+      IT_AGENT_URL: http://it-agent:5002
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+      DEMO_BYPASS: ${DEMO_BYPASS:-false}
+    depends_on:
+      thunderid: { condition: service_healthy }
+
+  portal:
+    <<: *node
+    command: ["node", "portal/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "3000"
+      PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      HR_SERVER_URL: http://hr-server:8000
+      IT_SERVER_URL: http://it-server:8001
+      HR_AGENT_URL: http://hr-agent:5001
+      LOG_CONSOLE_PUBLIC_URL: http://localhost:${LOG_CONSOLE_PORT:-3100}
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-3000}:3000"

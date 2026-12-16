@@ -1,0 +1,558 @@
+# Everything Acme has in ThunderID for this sample. ThunderID imports it on its first start
+# (thunderid/entrypoint.sh), and `docker compose down` throws it away again.
+# Values in double curly braces come from the environment of the thunderid service in compose.yaml.
+#
+# Who is who:
+#   acme-maya    employee   uses the agent for her own leave and IT tickets
+#   acme-arjun   manager    also decides on his team's leave
+#   acme-leo     intern     uses the portal, but not the agent
+#   acme-hr-agent           the agent people chat with
+#   acme-it-agent           the agent only other agents call
+#
+# Each server surface is its own resource server, so every token is for exactly one of them.
+
+# --- Resource servers --------------------------------------------------------------------------
+
+# The HR server's REST API, for people through the portal.
+resource_type: resource_server
+id: acme-hr-api
+name: HR API
+description: Leave requests and balances, for people through the employee portal
+identifier: https://hr.acme.example/api
+ouHandle: default
+delimiter: ":"
+resources:
+  - name: Leave
+    handle: leave
+    description: Your leave and your team's leave
+    actions:
+      - name: View
+        handle: view
+        description: See holidays, the leave policy, your balance and your requests
+      - name: Apply
+        handle: apply
+        description: Apply for leave and withdraw your own requests
+      - name: Approve
+        handle: approve
+        description: Approve or reject your team's requests
+
+---
+# The HR server's MCP server, for agents. Its tools are tasks, not copies of the REST routes.
+resource_type: resource_server
+id: acme-hr-mcp
+name: HR MCP
+description: HR tasks for agents. The HR agent uses its own identity for company-wide data and a person's identity for their leave.
+identifier: https://hr.acme.example/mcp
+type: MCP
+ouHandle: default
+delimiter: "."
+resources:
+  - name: HR
+    handle: hr
+    description: HR tasks
+    actions:
+      - name: Company calendar
+        handle: calendar
+        description: Read public holidays and the leave policy
+      - name: Plan leave
+        handle: plan
+        description: Work out what a leave request would cost and whether it fits the policy
+      - name: Request leave
+        handle: request
+        description: File a leave request
+      - name: Team overview
+        handle: team
+        description: See who in your team is out and which requests wait for you
+      - name: Decide on leave
+        handle: decide
+        description: Approve or reject your team's leave requests
+
+---
+# The IT server's REST API, for people through the portal.
+resource_type: resource_server
+id: acme-it-api
+name: IT API
+description: Service status and IT tickets, for people through the employee portal
+identifier: https://it.acme.example/api
+ouHandle: default
+delimiter: ":"
+resources:
+  - name: Ticket
+    handle: ticket
+    description: Your IT tickets
+    actions:
+      - name: View
+        handle: view
+        description: See service status, the request catalog and your tickets
+      - name: Create
+        handle: create
+        description: Open an IT ticket
+
+---
+# The IT server's MCP server. Only the IT agent may use it.
+resource_type: resource_server
+id: acme-it-mcp
+name: IT MCP
+description: IT tasks for the IT agent. Its own identity for status and help articles, a person's identity for their tickets.
+identifier: https://it.acme.example/mcp
+type: MCP
+ouHandle: default
+delimiter: "."
+resources:
+  - name: IT
+    handle: it
+    description: IT tasks
+    actions:
+      - name: Service status
+        handle: status
+        description: Read the health of company services
+      - name: Help articles
+        handle: kb
+        description: Read troubleshooting steps
+  - name: Tickets
+    handle: ticket
+    parent: it
+    description: A person's IT tickets
+    actions:
+      - name: Create
+        handle: create
+        description: Open an IT ticket for you
+      - name: Read
+        handle: read
+        description: Read your IT tickets and their updates
+
+---
+# Who may chat with the HR agent at all.
+resource_type: resource_server
+id: acme-hr-agent-chat
+name: HR agent chat
+description: Talking to the HR agent
+identifier: https://hr-agent.acme.example
+ouHandle: default
+delimiter: ":"
+resources:
+  - name: Agent
+    handle: agent
+    actions:
+      - name: Access
+        handle: access
+        description: Chat with the HR agent
+
+---
+# Who may hand work to the IT agent. Only agents hold it.
+resource_type: resource_server
+id: acme-it-agent-tasks
+name: IT agent tasks
+description: Handing a task to the IT agent
+identifier: https://it-agent.acme.example
+ouHandle: default
+delimiter: ":"
+resources:
+  - name: IT agent
+    handle: it-agent
+    actions:
+      - name: Invoke
+        handle: invoke
+        description: Send the IT agent a task
+
+---
+# --- The portal's sign-in ----------------------------------------------------------------------
+
+# Password, then a sign-in session. The session lets the portal get its other two tokens without
+# asking again (prompt=none). No consent step: the portal is Acme's own application.
+resource_type: flow
+id: 01960000-0000-7000-8000-000000000001
+ouHandle: default
+name: Acme portal sign-in
+handle: acme-portal-sign-in
+flowType: AUTHENTICATION
+nodes:
+  - id: start
+    type: START
+    onSuccess: sso_check
+  - id: sso_check
+    type: TASK_EXECUTION
+    executor:
+      name: SSOCheckExecutor
+    properties:
+      checkpointRef: session
+    onSuccess: session
+    onFailure: prompt_credentials
+  - id: prompt_credentials
+    type: PROMPT
+    meta:
+      components:
+        - id: image
+          type: IMAGE
+          category: DISPLAY
+          resourceType: ELEMENT
+          align: center
+          alt: '{{ t(signin:images.app_logo.alt) }}'
+          src: '{{ meta(application.logoUrl) }}'
+          height: '56'
+          width: ''
+        - id: text_001
+          type: TEXT
+          align: center
+          label: 'Sign in to {{ meta(application.name) }}'
+          variant: HEADING_2
+        - id: block_001
+          type: BLOCK
+          components:
+            - id: input_001
+              ref: username
+              type: TEXT_INPUT
+              label: '{{ t(signin:forms.credentials.fields.username.label) }}'
+              required: true
+              placeholder: '{{ t(signin:forms.credentials.fields.username.placeholder) }}'
+            - id: input_002
+              ref: password
+              type: PASSWORD_INPUT
+              label: '{{ t(signin:forms.credentials.fields.password.label) }}'
+              required: true
+              placeholder: '{{ t(signin:forms.credentials.fields.password.placeholder) }}'
+            - id: action_001
+              type: ACTION
+              label: '{{ t(signin:forms.credentials.actions.submit.label) }}'
+              variant: PRIMARY
+              eventType: SUBMIT
+    prompts:
+      - inputs:
+          - ref: input_001
+            identifier: username
+            type: TEXT_INPUT
+            required: true
+          - ref: input_002
+            identifier: password
+            type: PASSWORD_INPUT
+            required: true
+        action:
+          ref: action_001
+          nextNode: credentials_auth
+  - id: credentials_auth
+    type: TASK_EXECUTION
+    executor:
+      name: CredentialsAuthExecutor
+    onSuccess: session
+    onIncomplete: prompt_credentials
+  - id: session
+    type: TASK_EXECUTION
+    executor:
+      name: SessionExecutor
+    onSuccess: authorization_check
+  - id: authorization_check
+    type: TASK_EXECUTION
+    executor:
+      name: AuthorizationExecutor
+    onSuccess: auth_assert
+  - id: auth_assert
+    type: TASK_EXECUTION
+    executor:
+      name: AuthAssertExecutor
+    onSuccess: end
+  - id: end
+    type: END
+
+---
+# --- People ------------------------------------------------------------------------------------
+
+resource_type: user
+id: acme-maya
+type: person
+ouHandle: default
+attributes:
+  username: maya
+  email: maya@acme.example
+  given_name: Maya
+  family_name: Chen
+  name: Maya Chen
+credentials:
+  password: "{{.DEMO_PASSWORD}}"
+
+---
+resource_type: user
+id: acme-arjun
+type: person
+ouHandle: default
+attributes:
+  username: arjun
+  email: arjun@acme.example
+  given_name: Arjun
+  family_name: Mehta
+  name: Arjun Mehta
+credentials:
+  password: "{{.DEMO_PASSWORD}}"
+
+---
+resource_type: user
+id: acme-leo
+type: person
+ouHandle: default
+attributes:
+  username: leo
+  email: leo@acme.example
+  given_name: Leo
+  family_name: Novak
+  name: Leo Novak
+credentials:
+  password: "{{.DEMO_PASSWORD}}"
+
+---
+# --- The employee portal -----------------------------------------------------------------------
+
+# A browser application with no secret. It gets one token per server: the HR API at sign-in,
+# then the IT API and the HR agent chat silently from the same sign-in session.
+resource_type: application
+id: acme-portal
+name: Acme Employee Portal
+description: Leave, IT tickets and the HR agent for Acme's employees
+type: browser
+ouHandle: default
+url: "{{.PORTAL_URL}}"
+logoUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9IiMwRTdDNjYiLz48cGF0aCBkPSJNMTkgNDYgMzAuMiAxN2gzLjZMNDUgNDZoLTYuMmwtMi40LTYuNkgyNy42TDI1LjIgNDZabTEwLjQtMTEuOGg1LjJMMzIgMjdaIiBmaWxsPSIjZmZmIi8+PC9zdmc+"
+authFlowHandle: acme-portal-sign-in
+# Sign-out runs ThunderID's built-in sign-out flow. Without one, /oauth2/logout fails for the app.
+signOutFlowHandle: default-flow
+allowedUserTypes:
+  - person
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: acme-portal
+      redirectUris:
+        - "{{.PORTAL_URL}}/callback"
+      postLogoutRedirectUris:
+        - "{{.PORTAL_URL}}/"
+      grantTypes:
+        - authorization_code
+      responseTypes:
+        - code
+      tokenEndpointAuthMethod: none
+      publicClient: true
+      pkceRequired: true
+      token:
+        accessToken:
+          userConfig:
+            validityPeriod: 3600
+            attributes:
+              - username
+              - name
+        idToken:
+          validityPeriod: 3600
+          userAttributes:
+            - username
+            - name
+            - given_name
+            - email
+      scopeClaims:
+        profile:
+          - name
+          - given_name
+          - family_name
+          - username
+        email:
+          - email
+
+---
+# --- The agents --------------------------------------------------------------------------------
+
+# The HR agent. Its own token (client credentials) reads the company calendar and calls the IT agent.
+# A person's token (authorization code with PKCE through this client) carries act: {sub: acme-hr-agent},
+# because ThunderID adds the agent as actor to every user token an agent client gets. A refresh keeps it.
+# The sign-in is ThunderID's built-in personal agent flow: password, then consent, and no session that
+# could outlive a portal sign-out.
+resource_type: agent
+id: acme-hr-agent
+description: Answers HR questions and handles leave for Acme's employees. Hands IT work to the IT agent.
+logoUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMzIiIGZpbGw9IiM3QTRGRDgiLz48cmVjdCB4PSIxOCIgeT0iMjAiIHdpZHRoPSIyOCIgaGVpZ2h0PSIyNiIgcng9IjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIzLjUiLz48cGF0aCBkPSJNMTggMjloMjhNMjUgMTZ2N00zOSAxNnY3IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48Y2lyY2xlIGN4PSIzMiIgY3k9IjM3LjUiIHI9IjMiIGZpbGw9IiNmZmYiLz48L3N2Zz4="
+ouHandle: default
+type: default
+delegated: true
+attributes:
+  name: HR Agent
+  modelProvider: gemini
+authFlowHandle: default-personal-agent-auth-flow
+allowedUserTypes:
+  - person
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: acme-hr-agent
+      clientSecret: "{{.HR_AGENT_CLIENT_SECRET}}"
+      redirectUris:
+        - "{{.PORTAL_URL}}/agent/callback"
+      grantTypes:
+        - client_credentials
+        - authorization_code
+        - refresh_token
+      responseTypes:
+        - code
+      tokenEndpointAuthMethod: client_secret_basic
+      publicClient: false
+      pkceRequired: true
+      token:
+        accessToken:
+          clientConfig:
+            validityPeriod: 900
+            attributes:
+              - sub_type
+              - name
+          userConfig:
+            validityPeriod: 900
+            attributes:
+              - username
+              - name
+        refreshToken:
+          validityPeriod: 28800
+
+---
+# The IT agent. People can't call it. Its own token reads service status and help articles.
+# For a person's tickets it exchanges the person's token (token exchange), which puts it in front of
+# the HR agent in act.
+resource_type: agent
+id: acme-it-agent
+description: Checks service status, troubleshoots, and files IT tickets. Takes tasks from other agents only.
+logoUrl: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMzIiIGZpbGw9IiNDMjdDMEUiLz48cGF0aCBkPSJtMjEgMjQgOSA4LTkgOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjMuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTM0IDQxaDEwIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iMy44IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
+ouHandle: default
+type: default
+delegated: true
+attributes:
+  name: IT Agent
+  modelProvider: gemini
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: acme-it-agent
+      clientSecret: "{{.IT_AGENT_CLIENT_SECRET}}"
+      grantTypes:
+        - client_credentials
+        - urn:ietf:params:oauth:grant-type:token-exchange
+      tokenEndpointAuthMethod: client_secret_basic
+      publicClient: false
+      token:
+        accessToken:
+          clientConfig:
+            validityPeriod: 900
+            attributes:
+              - sub_type
+              - name
+          userConfig:
+            validityPeriod: 300
+            attributes:
+              - username
+              - name
+
+---
+# --- Roles: what each person and agent may do --------------------------------------------------
+#
+# People hold the MCP permissions too. A person never calls MCP; the permissions are what an agent
+# acting for them can get. The role is the ceiling for what the agent can do for that person.
+
+resource_type: role
+id: acme-employee
+name: Employee
+description: Uses the portal and the HR agent for their own leave and IT tickets
+ouHandle: default
+permissions:
+  - resourceServerId: acme-hr-api
+    permissions:
+      - leave:view
+      - leave:apply
+  - resourceServerId: acme-it-api
+    permissions:
+      - ticket:view
+      - ticket:create
+  - resourceServerId: acme-hr-agent-chat
+    permissions:
+      - agent:access
+  - resourceServerId: acme-hr-mcp
+    permissions:
+      - hr.plan
+      - hr.request
+  - resourceServerId: acme-it-mcp
+    permissions:
+      - it.ticket.create
+      - it.ticket.read
+assignments:
+  - id: acme-maya
+    type: user
+  - id: acme-arjun
+    type: user
+
+---
+resource_type: role
+id: acme-manager
+name: Manager
+description: Decides on the team's leave, in the portal and through the HR agent
+ouHandle: default
+permissions:
+  - resourceServerId: acme-hr-api
+    permissions:
+      - leave:approve
+  - resourceServerId: acme-hr-mcp
+    permissions:
+      - hr.team
+      - hr.decide
+assignments:
+  - id: acme-arjun
+    type: user
+
+---
+# Interns use the portal only. No chat access and no MCP permissions, so the HR agent can do nothing for them.
+resource_type: role
+id: acme-intern
+name: Intern
+description: Uses the portal for their own leave and IT tickets, without the HR agent
+ouHandle: default
+permissions:
+  - resourceServerId: acme-hr-api
+    permissions:
+      - leave:view
+      - leave:apply
+  - resourceServerId: acme-it-api
+    permissions:
+      - ticket:view
+      - ticket:create
+assignments:
+  - id: acme-leo
+    type: user
+
+---
+resource_type: role
+id: acme-hr-agent-role
+name: HR agent
+description: What the HR agent may do on its own
+ouHandle: default
+permissions:
+  - resourceServerId: acme-hr-mcp
+    permissions:
+      - hr.calendar
+  - resourceServerId: acme-it-agent-tasks
+    permissions:
+      - it-agent:invoke
+assignments:
+  - id: acme-hr-agent
+    type: agent
+
+---
+resource_type: role
+id: acme-it-agent-role
+name: IT agent
+description: What the IT agent may do on its own
+ouHandle: default
+permissions:
+  - resourceServerId: acme-it-mcp
+    permissions:
+      - it.status
+      - it.kb
+assignments:
+  - id: acme-it-agent
+    type: agent
+
+---
+# The portal calls ThunderID's token endpoint from the browser.
+resource_type: server_config
+name: cors
+value:
+  allowedOrigins:
+    - "{{.PORTAL_URL}}"
