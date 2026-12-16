@@ -2,6 +2,7 @@
 // and agents get the same answers and the same rules. Data is in memory and resets on restart.
 
 import { toDate, today, addDays, eachDay, isWeekend, holidayOn, holidays, workingDaysBetween, nextWeekday } from '../lib/dates.js';
+import { people as userIds } from '../lib/config.js';
 
 export const policy = {
   entitlement: { annual: 18, sick: 7 },
@@ -17,13 +18,13 @@ export const policy = {
   ],
 };
 
-const MANAGER = 'acme-arjun';
+const MANAGER = userIds.arjun;
 
 // Keyed by ThunderID user ID. Nina and Tomás have no accounts; they fill out Arjun's team.
 const people = new Map([
-  ['acme-maya', { id: 'acme-maya', name: 'Maya Chen', title: 'Software engineer', team: 'Platform', managerId: MANAGER }],
-  ['acme-arjun', { id: 'acme-arjun', name: 'Arjun Mehta', title: 'Engineering manager', team: 'Platform', managerId: null }],
-  ['acme-leo', { id: 'acme-leo', name: 'Leo Novak', title: 'Engineering intern', team: 'Platform', managerId: MANAGER }],
+  [userIds.maya, { id: userIds.maya, name: 'Maya Chen', title: 'Software engineer', team: 'Platform', managerId: MANAGER }],
+  [userIds.arjun, { id: userIds.arjun, name: 'Arjun Mehta', title: 'Engineering manager', team: 'Platform', managerId: null }],
+  [userIds.leo, { id: userIds.leo, name: 'Leo Novak', title: 'Engineering intern', team: 'Platform', managerId: MANAGER }],
   ['nina', { id: 'nina', name: 'Nina Okafor', title: 'Site reliability engineer', team: 'Platform', managerId: MANAGER }],
   ['tomas', { id: 'tomas', name: 'Tomás Ruiz', title: 'Software engineer', team: 'Platform', managerId: MANAGER }],
 ]);
@@ -48,17 +49,20 @@ function seed(personId, type, start, end, status, note) {
   const tomasStart = nextWeekday(1, 50);
   seed('tomas', 'annual', tomasStart, addDays(tomasStart, 2), 'pending', 'Moving house');
   const leoStart = nextWeekday(4, 30);
-  seed('acme-leo', 'annual', leoStart, addDays(leoStart, 1), 'pending', 'University exams');
+  seed(userIds.leo, 'annual', leoStart, addDays(leoStart, 1), 'pending', 'University exams');
   const mayaStart = addDays(nextWeekday(1, 0), -42);
-  seed('acme-maya', 'annual', mayaStart, addDays(mayaStart, 1), 'approved', 'Long weekend');
+  seed(userIds.maya, 'annual', mayaStart, addDays(mayaStart, 1), 'approved', 'Long weekend');
 }
 
 export class LeaveError extends Error {}
 
 // Finds the person, or adds someone who signed in but isn't in the sample data, to Arjun's team.
+// A name from their token replaces a stand-in ID.
 export function person(id, nameHint) {
   if (!people.has(id)) {
     people.set(id, { id, name: nameHint ?? id, title: 'Employee', team: 'Platform', managerId: MANAGER });
+  } else if (nameHint && people.get(id).name === id) {
+    people.get(id).name = nameHint;
   }
   return people.get(id);
 }

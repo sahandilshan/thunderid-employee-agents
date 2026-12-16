@@ -15,8 +15,8 @@ const gate = createGate({ log, restAudience: resources.hrApi, mcpAudience: resou
 const app = express();
 app.use(express.json());
 
-const me = (req) => req.claims.sub;
 const nameOf = (claims) => claims.name ?? claims.username;
+const me = (req) => hr.person(req.claims.sub, nameOf(req.claims)).id;
 const fail = (res, err) => res.status(err instanceof hr.LeaveError ? 400 : 500).json({ error: 'request_failed', message: err.message });
 
 // --- REST, for people -------------------------------------------------------------------------
@@ -73,6 +73,7 @@ function registerTools(server, ctx) {
   const run = (name, rule, fn) => async (args) => {
     const decision = gate.tool(ctx, name, rule);
     if (!decision.ok) return refused(decision.reason);
+    if (rule.runsAs === 'delegated') hr.person(claims.sub, nameOf(claims));
     try {
       return result(await fn(args));
     } catch (err) {

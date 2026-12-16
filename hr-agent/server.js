@@ -17,7 +17,7 @@
 
 import express from 'express';
 import { randomBytes } from 'node:crypto';
-import { env, resources, agents, portalClientId } from '../lib/config.js';
+import { env, resources, agents, agentClientIds, portalClientId } from '../lib/config.js';
 import { createLogger, newTrace } from '../lib/log.js';
 import { traceOf } from '../lib/gate.js';
 import { bearer, verify, describe, scopes, actChain, who } from '../lib/tokens.js';
@@ -32,7 +32,7 @@ const redirectUri = `${portalUrl}/agent/callback`;
 const hrMcpUrl = env('HR_MCP_URL', 'http://localhost:8000/mcp');
 const itMcpUrl = env('IT_MCP_URL', 'http://localhost:8001/mcp');
 const itAgentUrl = env('IT_AGENT_URL', 'http://localhost:5002');
-const thunder = createClient({ clientId: agents.hr, clientSecret: env('CLIENT_SECRET') });
+const thunder = createClient({ clientId: agentClientIds.hr, clientSecret: env('CLIENT_SECRET') });
 const model = createModel({ apiKey: process.env.GEMINI_API_KEY, model: env('GEMINI_MODEL', 'gemini-3.8-flash'), tools, router });
 
 // What a person can approve for this agent. ThunderID grants only what the person's role holds.

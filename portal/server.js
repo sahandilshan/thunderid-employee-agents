@@ -5,7 +5,7 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { env, thunderid, resources, portalClientId } from '../lib/config.js';
+import { env, thunderid, resources, portalClientId, agentDisplay } from '../lib/config.js';
 
 const app = express();
 // Changes on every start, so a browser tab can tell the demo was reset and drop its old session.
@@ -69,6 +69,7 @@ app.get('/config.json', (_req, res) => res.json({
   clientId: portalClientId,
   bootId,
   resources,
+  agents: agentDisplay,
   logConsole: env('LOG_CONSOLE_PUBLIC_URL', 'http://localhost:3100'),
 }));
 

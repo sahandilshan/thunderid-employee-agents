@@ -31,6 +31,8 @@ The first start takes a minute while ThunderID imports the sample. Then open:
 
 If a port is taken, change `PORTAL_PORT`, `LOG_CONSOLE_PORT` or `THUNDERID_PORT` in `.env`.
 
+To use a hosted ThunderID instead of the local one, see [docs/hosted-thunderid.md](docs/hosted-thunderid.md).
+
 Sign in as one of three people. Their password is `DEMO_PASSWORD` in `.env`. The portal doesn't list them, as a real company portal wouldn't.
 
 | Username | Person | Role | What the HR agent may do for them |
@@ -178,6 +180,8 @@ All settings live in `.env`; see `.env.example`.
 | `DEMO_PASSWORD`, `ADMIN_PASSWORD` | see file | Passwords of the three people and of the ThunderID admin |
 | `HR_AGENT_CLIENT_SECRET`, `IT_AGENT_CLIENT_SECRET` | see file | The agents' client secrets |
 | `LOG_KEY` | see file | Key the services use to send lines to the log console |
+| `COMPOSE_FILE`, `THUNDERID_URL` | empty | Use a hosted ThunderID: see [docs/hosted-thunderid.md](docs/hosted-thunderid.md) |
+| `PORTAL_CLIENT_ID`, `HR_AGENT_ID`, `HR_AGENT_CLIENT_ID`, `IT_AGENT_ID`, `IT_AGENT_CLIENT_ID`, `MAYA_USER_ID`, `ARJUN_USER_ID`, `LEO_USER_ID` | the IDs in `acme.yaml` | IDs a hosted ThunderID generated |
 
 ## Repository layout
 
@@ -189,6 +193,7 @@ All settings live in `.env`; see `.env.example`.
 | `hr-agent/`, `it-agent/` | The agents: token handling, tools, and the keyword router used without Gemini |
 | `hr-server/`, `it-server/` | REST API and MCP server of each system, with sample data |
 | `log-console/` | The log console |
+| `compose.cloud.yaml` | Leaves out the local ThunderID and points every service at a hosted one |
 | `reset.sh`, `try-bypass.sh` | Start over; try the shortcut the IT server refuses |
 | `lib/` | Shared code: token checks, the gate every server uses, decision logging, the MCP client, the Gemini loop |
 

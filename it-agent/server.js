@@ -9,7 +9,7 @@
 // caller in act, and carries only the one permission the tool needs.
 
 import express from 'express';
-import { env, resources, agents, agentNames } from '../lib/config.js';
+import { env, resources, agents, agentClientIds, agentNames } from '../lib/config.js';
 import { createLogger, audName } from '../lib/log.js';
 import { traceOf } from '../lib/gate.js';
 import { bearer, verify, describe, scopes, actChain, who } from '../lib/tokens.js';
@@ -19,7 +19,7 @@ import { createModel } from '../lib/llm.js';
 import { tools, router } from './router.js';
 
 const log = createLogger('it-agent');
-const thunder = createClient({ clientId: agents.it, clientSecret: env('CLIENT_SECRET') });
+const thunder = createClient({ clientId: agentClientIds.it, clientSecret: env('CLIENT_SECRET') });
 const itMcpUrl = env('IT_MCP_URL', 'http://localhost:8001/mcp');
 const model = createModel({ apiKey: process.env.GEMINI_API_KEY, model: env('GEMINI_MODEL', 'gemini-3.8-flash'), tools, router });
 

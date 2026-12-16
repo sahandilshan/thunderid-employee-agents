@@ -7,9 +7,10 @@ const SERVICES = {
   'hr-server': 'HR server',
   'it-server': 'IT server',
 };
-const AGENTS = { 'acme-hr-agent': { name: 'HR Agent', cls: 'hr' }, 'acme-it-agent': { name: 'IT Agent', cls: 'it' } };
-const SERVICE_AGENT = { 'hr-agent': 'acme-hr-agent', 'it-agent': 'acme-it-agent' };
-const PEOPLE = { 'acme-maya': 'Maya', 'acme-arjun': 'Arjun', 'acme-leo': 'Leo' };
+// Filled from /names.json before the first render: agent and people IDs are settings.
+const AGENTS = {};
+const SERVICE_AGENT = {};
+const PEOPLE = {};
 const SERVERS = { 'hr-mcp': 'HR MCP', 'it-mcp': 'IT MCP', 'hr-api': 'HR API', 'it-api': 'IT API', 'it-agent': 'the IT agent' };
 
 const all = [];
@@ -22,6 +23,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const personName = (sub) => PEOPLE[sub] ?? sub;
 const isPerson = (sub) => Boolean(sub) && !AGENTS[sub];
+
+// A person the settings don't name gets the first name their token carries.
+function learn(e) {
+  const c = e.claims;
+  if (c?.sub && isPerson(c.sub) && !PEOPLE[c.sub] && (c.name || c.username)) PEOPLE[c.sub] = String(c.name ?? c.username).split(' ')[0];
+}
 
 // --- Reading a line ---------------------------------------------------------------------------
 
@@ -330,7 +337,7 @@ function wire() {
 async function connect() {
   const known = new Set(all.map((e) => e.id));
   try {
-    for (const e of await (await fetch('/lines')).json()) if (!known.has(e.id)) all.push(e);
+    for (const e of await (await fetch('/lines')).json()) if (!known.has(e.id)) { learn(e); all.push(e); }
     all.sort((a, b) => a.id - b.id);
   } catch { /* the stream retries */ }
   schedule();
@@ -343,6 +350,7 @@ async function connect() {
       all.length = 0;
       closeDrawer();
     } else if (!all.length || all.at(-1).id < e.id) {
+      learn(e);
       all.push(e);
       if (all.length > 5000) all.shift();
     }
@@ -350,5 +358,14 @@ async function connect() {
   };
 }
 
+async function loadNames() {
+  try {
+    const names = await (await fetch('/names.json')).json();
+    Object.assign(AGENTS, names.agents);
+    Object.assign(SERVICE_AGENT, names.serviceAgent);
+    Object.assign(PEOPLE, names.people);
+  } catch { /* lines still show, with IDs instead of names */ }
+}
+
 wire();
-connect();
+loadNames().then(connect);

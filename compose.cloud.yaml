@@ -1,0 +1,39 @@
+# Runs the sample against a hosted ThunderID instead of the local one: the local thunderid service is
+# left out, and every service reaches the hosted one at THUNDERID_URL. Use it with compose.yaml, for
+# example by setting COMPOSE_FILE=compose.yaml:compose.cloud.yaml in .env. See docs/hosted-thunderid.md.
+# Needs Docker Compose 2.24.4 or later (for !reset).
+
+# A hosted ThunderID generates these IDs, so they have no defaults here: Compose stops if one is missing.
+x-hosted: &hosted
+  THUNDERID_PUBLIC_URL: ${THUNDERID_URL:?set THUNDERID_URL in .env to the hosted ThunderID}
+  THUNDERID_INTERNAL_URL: ${THUNDERID_URL:?set THUNDERID_URL in .env to the hosted ThunderID}
+  PORTAL_CLIENT_ID: ${PORTAL_CLIENT_ID:?set PORTAL_CLIENT_ID in .env}
+  HR_AGENT_ID: ${HR_AGENT_ID:?set HR_AGENT_ID in .env}
+  HR_AGENT_CLIENT_ID: ${HR_AGENT_CLIENT_ID:?set HR_AGENT_CLIENT_ID in .env}
+  IT_AGENT_ID: ${IT_AGENT_ID:?set IT_AGENT_ID in .env}
+  IT_AGENT_CLIENT_ID: ${IT_AGENT_CLIENT_ID:?set IT_AGENT_CLIENT_ID in .env}
+
+services:
+  thunderid:
+    profiles: [local-thunderid] # never started here: the hosted ThunderID takes its place
+
+  log-console:
+    environment: *hosted
+  hr-server:
+    environment: *hosted
+    depends_on: !reset {}
+  it-server:
+    environment: *hosted
+    depends_on: !reset {}
+  it-agent:
+    environment:
+      <<: *hosted
+      CLIENT_SECRET: ${IT_AGENT_CLIENT_SECRET:?set IT_AGENT_CLIENT_SECRET in .env}
+    depends_on: !reset {}
+  hr-agent:
+    environment:
+      <<: *hosted
+      CLIENT_SECRET: ${HR_AGENT_CLIENT_SECRET:?set HR_AGENT_CLIENT_SECRET in .env}
+    depends_on: !reset {}
+  portal:
+    environment: *hosted

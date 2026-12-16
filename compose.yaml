@@ -1,6 +1,7 @@
 # Acme's employee agents on ThunderID. `docker compose up --build`, then open the portal.
 # Only the portal, the log console and ThunderID are published, and only on 127.0.0.1; the agents and
 # the HR and IT servers talk to each other on the Compose network.
+# To use a hosted ThunderID instead of the local one, add compose.cloud.yaml: see docs/hosted-thunderid.md.
 
 x-node: &node
   build: .
@@ -12,6 +13,15 @@ x-node: &node
     LOG_KEY: ${LOG_KEY:-log-key-change-me}
     LOG_CLAIMS: ${LOG_CLAIMS:-short}
     LOG_FORMAT: ${LOG_FORMAT:-text}
+    # IDs in ThunderID. Empty means the values thunderid/acme.yaml imports (see lib/config.js).
+    PORTAL_CLIENT_ID: ${PORTAL_CLIENT_ID:-}
+    HR_AGENT_ID: ${HR_AGENT_ID:-}
+    HR_AGENT_CLIENT_ID: ${HR_AGENT_CLIENT_ID:-}
+    IT_AGENT_ID: ${IT_AGENT_ID:-}
+    IT_AGENT_CLIENT_ID: ${IT_AGENT_CLIENT_ID:-}
+    MAYA_USER_ID: ${MAYA_USER_ID:-}
+    ARJUN_USER_ID: ${ARJUN_USER_ID:-}
+    LEO_USER_ID: ${LEO_USER_ID:-}
 
 services:
   thunderid:

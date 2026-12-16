@@ -1,0 +1,61 @@
+# Use a hosted ThunderID
+
+By default the sample runs its own ThunderID in Docker and imports `thunderid/acme.yaml`. You can run it against a hosted ThunderID instead, for example Choreo Identity & Access Management. The portal, the two agents, the HR and IT servers and the log console still run on your machine.
+
+A hosted ThunderID generates its own IDs, so you create Acme there, note the IDs, and give them to the sample in `.env`.
+
+## 1. Create Acme in the hosted ThunderID
+
+Create what `thunderid/acme.yaml` describes. Keep its names, resource server identifiers and permission strings: the servers check them in every token. `PORTAL_URL` below is `http://localhost:3000`, or the port you set as `PORTAL_PORT`.
+
+| What | Settings |
+|---|---|
+| Resource servers | HR API `https://hr.acme.example/api` (`leave:view`, `leave:apply`, `leave:approve`); HR MCP `https://hr.acme.example/mcp` (`hr.calendar`, `hr.plan`, `hr.request`, `hr.team`, `hr.decide`); IT API `https://it.acme.example/api` (`ticket:view`, `ticket:create`); IT MCP `https://it.acme.example/mcp` (`it.status`, `it.kb`, `it.ticket.create`, `it.ticket.read`); HR agent chat `https://hr-agent.acme.example` (`agent:access`); IT agent tasks `https://it-agent.acme.example` (`it-agent:invoke`) |
+| Roles | Employee, Manager, Intern, HR agent, IT agent, with the permissions `acme.yaml` gives each |
+| People | `maya` (Employee), `arjun` (Employee and Manager), `leo` (Intern), with first, last and full names and an email. Set each one's password |
+| Portal | A browser application (public client): authorization code with PKCE, redirect URI `PORTAL_URL/callback`, post-logout redirect URI `PORTAL_URL/`. Access token: `username` and `name`. ID token: `username`, `name`, `given_name` and `email`, with the `profile` scope giving `name`, `given_name`, `family_name` and `username`; the portal greets people by these. Sign in with a flow that keeps a sign-in session (password, then session), so the portal gets its other two tokens without asking again, and give it a sign-out flow so sign-out works |
+| HR Agent | Client credentials for its own token, which must carry `sub_type`: the IT Agent accepts only callers whose `sub_type` is `agent`. To act for people: authorization code with PKCE, refresh token, redirect URI `PORTAL_URL/agent/callback`, people of the person user type, and `username` and `name` in the person's token. Sign people in with the personal agent flow (password, then consent, no sign-in session), so each approval asks the person |
+| IT Agent | Client credentials for its own token, and token exchange so it can exchange a person's token from the HR Agent, with `username` and `name` in the result |
+| CORS | Allow the origin `PORTAL_URL`: the portal calls the token endpoint from the browser |
+
+If an MCP server can't group permissions the way `acme.yaml` does, use `:` as its delimiter and give each tool permission the full string as its handle, for example `hr.plan`. Tokens then carry the same permission strings as with the local ThunderID.
+
+If the hosted ThunderID has environments, deploy your changes to the one you use. Its issuer URL and the generated client IDs apply to that environment.
+
+## 2. Point the sample at it
+
+Add these to `.env`:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.cloud.yaml   # leaves out the local ThunderID
+THUNDERID_URL=https://your-thunderid-host      # "issuer" in /.well-known/openid-configuration
+
+PORTAL_CLIENT_ID=                # the portal's client ID
+
+HR_AGENT_ID=                     # the HR Agent's ID: the sub of its own tokens
+HR_AGENT_CLIENT_ID=              # the HR Agent's client ID
+HR_AGENT_CLIENT_SECRET=
+IT_AGENT_ID=
+IT_AGENT_CLIENT_ID=
+IT_AGENT_CLIENT_SECRET=
+
+MAYA_USER_ID=                    # user IDs: the sub of each person's tokens
+ARJUN_USER_ID=
+LEO_USER_ID=
+```
+
+The sample uses `THUNDERID_URL` both as the issuer it checks in every token and as the base of the `/oauth2/authorize`, `/oauth2/token` and `/oauth2/jwks` endpoints. Check that the discovery document's `token_endpoint` is `THUNDERID_URL/oauth2/token`; a host whose issuer differs from its endpoint base isn't supported.
+
+An agent's ID and its client ID are different values in a hosted ThunderID. The servers check the ID, which tokens carry as `sub` and in `act`. The agent signs in with the client ID and secret.
+
+The user IDs link Maya, Arjun and Leo to their leave and tickets in the HR and IT servers' sample data, and make Arjun the manager of Maya and Leo. A person whose ID isn't set still signs in, as an employee with no sample leave or tickets; without `ARJUN_USER_ID`, Arjun has no team to manage.
+
+With `compose.cloud.yaml`, Compose stops if `THUNDERID_URL`, the portal and agent IDs, or an agent secret is missing. It needs Docker Compose 2.24.4 or later.
+
+## 3. Run it
+
+```bash
+docker compose up -d --build
+```
+
+Open the portal at `PORTAL_URL` and sign in with the passwords you set. `./reset.sh` starts the local services over, but consents and sign-in sessions live in the hosted ThunderID and stay. To go back to the local ThunderID, remove `COMPOSE_FILE` and `THUNDERID_URL` from `.env`, and empty the ID settings.

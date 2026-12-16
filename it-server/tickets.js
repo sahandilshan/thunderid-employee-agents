@@ -1,6 +1,8 @@
 // The IT server's service: company service status, help articles and tickets. The REST API and the
 // MCP tools both call these functions. Data is in memory and resets on restart.
 
+import { people as userIds } from '../lib/config.js';
+
 const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString();
 
 export const services = [
@@ -55,7 +57,7 @@ const articles = [
 
 const tickets = [
   {
-    id: 'IT-1041', personId: 'acme-maya', category: 'hardware', title: 'Second monitor flickers',
+    id: 'IT-1041', personId: userIds.maya, category: 'hardware', title: 'Second monitor flickers',
     description: 'The left monitor flickers when the dock wakes up.', priority: 'normal', status: 'resolved',
     createdAt: minutesAgo(60 * 24 * 6), filed: { channel: 'portal', chain: [] },
     updates: [
@@ -64,7 +66,7 @@ const tickets = [
     ],
   },
   {
-    id: 'IT-1043', personId: 'acme-leo', category: 'access', title: 'Access to the design drive',
+    id: 'IT-1043', personId: userIds.leo, category: 'access', title: 'Access to the design drive',
     description: 'I need read access to the Platform design drive.', priority: 'normal', status: 'in progress',
     createdAt: minutesAgo(60 * 20), filed: { channel: 'portal', chain: [] },
     updates: [{ at: minutesAgo(60 * 20), text: 'Ticket opened.' }, { at: minutesAgo(60 * 3), text: 'Waiting for the drive owner to approve.' }],

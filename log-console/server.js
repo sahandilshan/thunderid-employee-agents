@@ -1,12 +1,12 @@
 // The log console. Every service sends its decision lines here (POST /ingest with the shared key);
 // the page reads them back and follows new ones live. Lines are kept in memory only.
-// Viewing needs no sign-in: it is a local demo tool, published on 127.0.0.1 only. It answers only to
+// Viewing needs no sign-in: it is a local tool, published on 127.0.0.1 only. It answers only to
 // localhost names (so a DNS-rebinding page can't read it), and empties the log only when its own page
 // asks, with a header a cross-site form or no-cors fetch can't send.
 
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import { env } from '../lib/config.js';
+import { env, agents, agentDisplay, people } from '../lib/config.js';
 
 const MAX = 5000;
 const key = env('LOG_KEY', 'log-key-change-me');
@@ -36,6 +36,13 @@ app.post('/ingest', (req, res) => {
 });
 
 app.get('/lines', (_req, res) => res.json(lines));
+
+// Who the IDs on the lines are. They come from settings, because a hosted ThunderID generates them.
+app.get('/names.json', (_req, res) => res.json({
+  agents: agentDisplay,
+  serviceAgent: { 'hr-agent': agents.hr, 'it-agent': agents.it },
+  people: { [people.maya]: 'Maya', [people.arjun]: 'Arjun', [people.leo]: 'Leo' },
+}));
 
 app.post('/clear', (req, res) => {
   if (req.headers['x-log-console'] !== 'clear') return res.status(403).json({ error: 'use the Empty log button' });

@@ -67,13 +67,12 @@ async function api(base, path, { method = 'GET', body, traceId } = {}) {
 
 // --- People and agents in the chain of hands ----------------------------------------------
 
-const AGENTS = { 'acme-hr-agent': { name: 'HR Agent', cls: 'hr' }, 'acme-it-agent': { name: 'IT Agent', cls: 'it' } };
 // The signed-in person's own first name, or the first word of the name a record carries.
 const firstName = (sub, name) => (sub === state.me?.sub ? state.me.first : String(name ?? sub).split(' ')[0]);
 
 // by: actor IDs, current actor first. forSub: the person they act for, or null; forName: that person's name.
 function chain(by, forSub, { label, forName } = {}) {
-  const hands = (by ?? []).filter(Boolean).map((id) => AGENTS[id] ?? { name: id, cls: 'hr' });
+  const hands = (by ?? []).filter(Boolean).map((id) => config.agents[id] ?? { name: id, cls: 'hr' });
   const said = [
     hands.map((a) => a.name).join(', through '),
     forSub ? `for ${firstName(forSub, forName)}` : 'on its own',
