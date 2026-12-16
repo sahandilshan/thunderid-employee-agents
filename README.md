@@ -195,3 +195,7 @@ All settings live in `.env`; see `.env.example`.
 ## Not for production
 
 This is a demo. Data lives in memory, ThunderID runs over plain HTTP, the secrets in `.env.example` are public, and the log console has no sign-in. Ports are published on `127.0.0.1` only, so other machines can't reach them. It runs ThunderID `2.0.0-m2`.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
