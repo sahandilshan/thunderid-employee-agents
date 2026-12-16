@@ -30,6 +30,7 @@ services:
     environment:
       THUNDERID_PUBLIC_URL: http://localhost:${THUNDERID_PORT:-8090}
       PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      HR_AGENT_REDIRECT_URI: ${HR_AGENT_REDIRECT_URI:-http://localhost:${PORTAL_PORT:-3000}/agent/callback}
       ADMIN_USERNAME: admin
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@2026}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-Acme@2026}
@@ -94,6 +95,7 @@ services:
       <<: *node-env
       PORT: "5001"
       PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      HR_AGENT_REDIRECT_URI: ${HR_AGENT_REDIRECT_URI:-http://localhost:${PORTAL_PORT:-3000}/agent/callback}
       CLIENT_SECRET: ${HR_AGENT_CLIENT_SECRET:-hr-agent-secret-change-me}
       HR_MCP_URL: http://hr-server:8000/mcp
       IT_MCP_URL: http://it-server:8001/mcp
@@ -110,6 +112,7 @@ services:
       <<: *node-env
       PORT: "3000"
       PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      HR_AGENT_REDIRECT_URI: ${HR_AGENT_REDIRECT_URI:-http://localhost:${PORTAL_PORT:-3000}/agent/callback}
       HR_SERVER_URL: http://hr-server:8000
       IT_SERVER_URL: http://it-server:8001
       HR_AGENT_URL: http://hr-agent:5001

@@ -380,7 +380,7 @@ inboundAuthConfig:
       clientId: acme-hr-agent
       clientSecret: "{{.HR_AGENT_CLIENT_SECRET}}"
       redirectUris:
-        - "{{.PORTAL_URL}}/agent/callback"
+        - "{{.HR_AGENT_REDIRECT_URI}}"
       grantTypes:
         - client_credentials
         - authorization_code

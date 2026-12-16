@@ -622,7 +622,7 @@ async function approvalDone({ ok, kind, trace: traceId }) {
 }
 
 window.addEventListener('message', (e) => {
-  if (e.origin !== location.origin || e.data?.type !== 'hr-agent-approval') return;
+  if (e.data?.type !== 'hr-agent-approval' || ![location.origin, config?.agentOrigin].includes(e.origin)) return;
   approvalDone(e.data);
 });
 

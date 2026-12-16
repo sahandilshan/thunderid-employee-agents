@@ -181,6 +181,7 @@ All settings live in `.env`; see `.env.example`.
 | `HR_AGENT_CLIENT_SECRET`, `IT_AGENT_CLIENT_SECRET` | see file | The agents' client secrets |
 | `LOG_KEY` | see file | Key the services use to send lines to the log console |
 | `COMPOSE_FILE`, `THUNDERID_URL` | empty | Use a hosted ThunderID: see [docs/hosted-thunderid.md](docs/hosted-thunderid.md) |
+| `HR_AGENT_REDIRECT_URI` | `http://localhost:PORTAL_PORT/agent/callback` | Where ThunderID sends a person back after they approve the HR agent: see [docs/hosted-thunderid.md](docs/hosted-thunderid.md) |
 | `PORTAL_CLIENT_ID`, `HR_AGENT_ID`, `HR_AGENT_CLIENT_ID`, `IT_AGENT_ID`, `IT_AGENT_CLIENT_ID`, `MAYA_USER_ID`, `ARJUN_USER_ID`, `LEO_USER_ID` | the IDs in `acme.yaml` | IDs a hosted ThunderID generated |
 
 ## Repository layout

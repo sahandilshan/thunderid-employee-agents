@@ -14,13 +14,29 @@ Create what `thunderid/acme.yaml` describes. Keep its names, resource server ide
 | Roles | Employee, Manager, Intern, HR agent, IT agent, with the permissions `acme.yaml` gives each |
 | People | `maya` (Employee), `arjun` (Employee and Manager), `leo` (Intern), with first, last and full names and an email. Set each one's password |
 | Portal | A browser application (public client): authorization code with PKCE, redirect URI `PORTAL_URL/callback`, post-logout redirect URI `PORTAL_URL/`. Access token: `username` and `name`. ID token: `username`, `name`, `given_name` and `email`, with the `profile` scope giving `name`, `given_name`, `family_name` and `username`; the portal greets people by these. Sign in with a flow that keeps a sign-in session (password, then session), so the portal gets its other two tokens without asking again, and give it a sign-out flow so sign-out works |
-| HR Agent | Client credentials for its own token, which must carry `sub_type`: the IT Agent accepts only callers whose `sub_type` is `agent`. To act for people: authorization code with PKCE, refresh token, redirect URI `PORTAL_URL/agent/callback`, people of the person user type, and `username` and `name` in the person's token. Sign people in with the personal agent flow (password, then consent, no sign-in session), so each approval asks the person |
-| IT Agent | Client credentials for its own token, and token exchange so it can exchange a person's token from the HR Agent, with `username` and `name` in the result |
+| HR Agent | Client credentials for its own token, which must carry `sub_type`: the IT Agent accepts only callers whose `sub_type` is `agent`. To act for people: authorization code with PKCE, refresh token, redirect URI `PORTAL_URL/agent/callback` (or another name for your machine, see below), people of the person user type, and `username` and `name` in the person's token. Sign people in with the personal agent flow (password, then consent, no sign-in session), so each approval asks the person |
+| IT Agent | Client credentials for its own token, and token exchange so it can exchange a person's token from the HR Agent, with `username` and `name` in the result. It acts for people only through token exchange, so it needs no authorization code grant or redirect URI |
 | CORS | Allow the origin `PORTAL_URL`: the portal calls the token endpoint from the browser |
 
 If an MCP server can't group permissions the way `acme.yaml` does, use `:` as its delimiter and give each tool permission the full string as its handle, for example `hr.plan`. Tokens then carry the same permission strings as with the local ThunderID.
 
 If the hosted ThunderID has environments, deploy your changes to the one you use. Its issuer URL and the generated client IDs apply to that environment.
+
+### A redirect URI that isn't localhost
+
+If the hosted ThunderID won't accept a `localhost` redirect URI for the HR Agent, register the HR Agent under another name for your machine. Add the name to your hosts file (`/etc/hosts` on macOS and Linux, `C:\Windows\System32\drivers\etc\hosts` on Windows):
+
+```text
+127.0.0.1 acme.test
+```
+
+Register `http://acme.test:3000/agent/callback` as the HR Agent's redirect URI, with your `PORTAL_PORT` in place of `3000`, and put the same value in `.env`:
+
+```bash
+HR_AGENT_REDIRECT_URI=http://acme.test:3000/agent/callback
+```
+
+Keep opening the portal at `http://localhost:3000`: its sign-in code runs only on `localhost` or HTTPS. Only the page that takes a person back to the portal after they approve the HR Agent uses the other name.
 
 ## 2. Point the sample at it
 
@@ -58,4 +74,4 @@ With `compose.cloud.yaml`, Compose stops if `THUNDERID_URL`, the portal and agen
 docker compose up -d --build
 ```
 
-Open the portal at `PORTAL_URL` and sign in with the passwords you set. `./reset.sh` starts the local services over, but consents and sign-in sessions live in the hosted ThunderID and stay. To go back to the local ThunderID, remove `COMPOSE_FILE` and `THUNDERID_URL` from `.env`, and empty the ID settings.
+Open the portal at `PORTAL_URL` and sign in with the passwords you set. `./reset.sh` starts the local services over, but consents and sign-in sessions live in the hosted ThunderID and stay. To go back to the local ThunderID, remove `COMPOSE_FILE` and `THUNDERID_URL` from `.env`, and empty the ID settings and `HR_AGENT_REDIRECT_URI`.

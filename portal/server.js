@@ -5,7 +5,7 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { env, thunderid, resources, portalClientId, agentDisplay } from '../lib/config.js';
+import { env, thunderid, resources, portalClientId, agentDisplay, hrAgentOrigin } from '../lib/config.js';
 
 const app = express();
 // Changes on every start, so a browser tab can tell the demo was reset and drop its old session.
@@ -70,6 +70,8 @@ app.get('/config.json', (_req, res) => res.json({
   bootId,
   resources,
   agents: agentDisplay,
+  // The HR Agent's approval page reports back from here, which can differ from the portal's address.
+  agentOrigin: hrAgentOrigin,
   logConsole: env('LOG_CONSOLE_PUBLIC_URL', 'http://localhost:3100'),
 }));
 
