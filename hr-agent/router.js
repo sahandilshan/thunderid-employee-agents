@@ -100,7 +100,7 @@ export async function router({ text, context, execTool }) {
 
   if (/approve|reject|decline/.test(t)) {
     const id = text.match(/LV-\d+/i)?.[0]?.toUpperCase();
-    if (!id) return { reply: 'Tell me the request ID, like LV-2102. Ask "what is pending?" to see them.' };
+    if (!id) return { reply: 'Tell me the request ID. Ask "What is pending?" to see them.' };
     const decision = /reject|decline/.test(t) ? 'reject' : 'approve';
     const out = await execTool('decide_leave', { request_id: id, decision });
     if (out.stop) return out;
@@ -156,9 +156,9 @@ export async function router({ text, context, execTool }) {
       `Hi ${context.firstName}. I can:`,
       '- list holidays ("Which days are holidays in March?")',
       '- plan or book leave ("Book March 10 to 14 as annual leave")',
-      '- check IT status with the IT agent ("Is the VPN down?")',
+      '- check IT status with the IT Agent ("Is the VPN down?")',
       '- raise IT tickets for you ("My VPN keeps dropping, raise a ticket")',
-      context.manager ? '- show and decide on your team\'s requests ("What is pending?", "Approve LV-2102")' : '',
+      context.manager ? '- show your team\'s requests ("What is pending?") and approve or reject one by its ID' : '',
     ].filter(Boolean).join('\n'),
   };
 }

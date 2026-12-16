@@ -19,7 +19,7 @@ const targets = {
   '/agent': env('HR_AGENT_URL', 'http://localhost:5001'),
 };
 const PASS_HEADERS = ['authorization', 'content-type', 'x-trace-id', 'accept'];
-const AGENT_ROUTES = new Set(['GET /session', 'POST /connect', 'GET /callback', 'POST /disconnect', 'POST /chat', 'POST /demo/bypass']);
+const AGENT_ROUTES = new Set(['GET /session', 'POST /connect', 'GET /callback', 'POST /disconnect', 'POST /chat']);
 
 // The pass-through reaches only the paths it is for. A "..", plain or encoded, could otherwise walk
 // from /hr/api to the HR server's MCP endpoint, which is meant for the Compose network only.
@@ -51,8 +51,9 @@ async function pass(req, res, base, path) {
       if (value) res.set(name, value);
     }
     res.send(Buffer.from(await upstream.arrayBuffer()));
-  } catch {
-    res.status(502).json({ error: 'unavailable', message: `${base} is not reachable` });
+  } catch (err) {
+    console.warn(`[portal] ${base} is not reachable: ${err.message}`);
+    res.status(502).json({ error: 'unavailable', message: 'This service is unavailable right now. Try again in a moment.' });
   }
 }
 

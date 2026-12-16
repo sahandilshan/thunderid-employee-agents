@@ -68,23 +68,24 @@ async function api(base, path, { method = 'GET', body, traceId } = {}) {
 // --- People and agents in the chain of hands ----------------------------------------------
 
 const AGENTS = { 'acme-hr-agent': { name: 'HR Agent', cls: 'hr' }, 'acme-it-agent': { name: 'IT Agent', cls: 'it' } };
-const firstName = (sub) => (sub === state.me?.sub ? state.me.first : { 'acme-maya': 'Maya', 'acme-arjun': 'Arjun', 'acme-leo': 'Leo' }[sub] ?? sub);
+// The signed-in person's own first name, or the first word of the name a record carries.
+const firstName = (sub, name) => (sub === state.me?.sub ? state.me.first : String(name ?? sub).split(' ')[0]);
 
-// by: actor IDs, current actor first. forSub: the person they act for, or null.
-function chain(by, forSub, { label } = {}) {
+// by: actor IDs, current actor first. forSub: the person they act for, or null; forName: that person's name.
+function chain(by, forSub, { label, forName } = {}) {
   const hands = (by ?? []).filter(Boolean).map((id) => AGENTS[id] ?? { name: id, cls: 'hr' });
   const said = [
     hands.map((a) => a.name).join(', through '),
-    forSub ? `for ${firstName(forSub)}` : 'on its own',
+    forSub ? `for ${firstName(forSub, forName)}` : 'on its own',
   ].join(' ');
-  const tail = forSub ? h`<span class="for"><span class="word">for</span> ${firstName(forSub)}</span>` : '<span class="own">on its own</span>';
+  const tail = forSub ? h`<span class="for"><span class="word">for</span> ${firstName(forSub, forName)}</span>` : '<span class="own">on its own</span>';
   return h`<span class="chain" role="img" aria-label="${label ?? said}">${raw(hands.map((a) => h`<span class="hand ${a.cls}">${a.name}</span>`).join(''))}${raw(tail)}</span>`;
 }
 
 function filedBy(record, personSub) {
   const f = record.filed ?? {};
   if (!f.chain?.length) return h`<span>${personSub === state.me.sub ? 'You' : record.personName ?? 'They'}, in the portal</span>`;
-  return chain(f.chain, record.personId ?? personSub);
+  return chain(f.chain, record.personId ?? personSub, { forName: record.personName });
 }
 
 // --- Sign-in ------------------------------------------------------------------------------
@@ -95,58 +96,69 @@ function renderWelcome(error) {
     <div class="welcome">
       <div class="story">
         <div class="brand"><img src="/assets/acme.svg" alt=""> Acme</div>
-        <h1>Leave, IT help, and an HR agent that acts only for you.</h1>
-        <p class="lede">Book leave and raise IT tickets yourself, or ask the HR agent. When it acts for you, it says so, and so does every server it calls.</p>
+        <h1>Leave, IT help, and an HR Agent that acts only for you.</h1>
+        <p class="lede">Book leave and raise IT tickets yourself, or ask the HR Agent to do it for you.</p>
         ${raw(error ? h`<p class="error-box">${error}</p>` : '')}
         <div><button class="btn primary" id="signin">Sign in with ThunderID</button></div>
       </div>
-      <aside class="people" aria-label="Sample people">
-        <h2>Sign in as one of them</h2>
-        <p class="muted">Each has a different role, so the agent can do different things for each.</p>
-        ${raw(PEOPLE.map((p) => h`
-          <div class="person-row">
-            <div class="avatar" aria-hidden="true">${p.name[0]}</div>
-            <div><div class="who">${p.name}, ${p.role}</div><div class="muted small">${p.can} Username <code>${p.user}</code></div></div>
-          </div>`).join(''))}
-        <p class="muted small">The password is <code>DEMO_PASSWORD</code> in your <code>.env</code> file.</p>
-      </aside>
+      ${raw(aboutPortal())}
     </div>`;
   document.getElementById('signin').onclick = () => startStep(config, 0);
 }
 
-const PEOPLE = [
-  { name: 'Maya Chen', role: 'employee', user: 'maya', can: 'Uses the HR agent for her leave and IT tickets.' },
-  { name: 'Arjun Mehta', role: 'manager', user: 'arjun', can: "Also decides on his team's leave, himself or through the agent." },
-  { name: 'Leo Novak', role: 'intern', user: 'leo', can: 'Uses the portal, but may not use the HR agent.' },
-];
+const GLYPHS = {
+  leave: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>',
+  it: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="5" width="15" height="10.5" rx="1.5"/><path d="M2.5 19h19"/></svg>',
+};
+
+// What the portal offers, beside the sign-in.
+function aboutPortal() {
+  return h`
+    <aside class="about" aria-label="In the portal">
+      <div class="feature">
+        <span class="glyph leave" aria-hidden="true">${raw(GLYPHS.leave)}</span>
+        <div><h2>Leave</h2><p>Your balance for this year and next, new requests, and your team's requests if you manage people.</p></div>
+      </div>
+      <div class="feature">
+        <span class="glyph it" aria-hidden="true">${raw(GLYPHS.it)}</span>
+        <div><h2>IT help</h2><p>Live service status, and the tickets you open yourself or through the agent.</p></div>
+      </div>
+      <div class="feature">
+        <img class="glyph" src="/assets/hr-agent.svg" alt="">
+        <div>
+          <h2>HR Agent</h2>
+          <p>Ask in plain words. It works with your leave and tickets only after you approve, and marks everything it does for you.</p>
+          <p class="example"><span>Filed by</span><span class="chain" role="img" aria-label="HR Agent for you"><span class="hand hr">HR Agent</span><span class="for"><span class="word">for</span> you</span></span></p>
+        </div>
+      </div>
+    </aside>`;
+}
 
 function renderCollecting(collected, now, error) {
+  const message = error === OTHER_SESSION
+    ? 'Sign-in has to start again. This usually means someone else is signed in to Acme in this browser: sign them out in their tab, or use a private window.'
+    : error;
   app.innerHTML = h`
     <div class="welcome">
       <div class="story">
         <div class="brand"><img src="/assets/acme.svg" alt=""> Acme</div>
-        <h1>Signing you in</h1>
-        <p class="lede">ThunderID gives one token per server. After your password, the portal collects the other two from the same sign-in, without asking again.</p>
-        <div class="collecting">
-          ${raw(STEPS.map((s, i) => h`
-            <div class="tok ${i < collected ? 'got' : i === now ? 'now' : ''}">
-              <span class="state" aria-hidden="true"></span>
-              <span>${s.label}</span>
-              <span class="aud">${config.resources[s.resource]}</span>
-            </div>`).join(''))}
-        </div>
-        ${raw(error === OTHER_SESSION ? h`<p class="error-box">ThunderID couldn't give the portal your other two tokens without asking again. This usually means this browser is signed in to ThunderID as someone else, in another tab. Sign out there, or use a private window for the second person, then sign in again.</p><div><button class="btn primary" id="again">Sign in again</button></div>`
-          : error ? h`<p class="error-box">${error}</p><div><button class="btn primary" id="again">Sign in again</button></div>` : '')}
+        <h1>${error ? "Sign-in didn't finish" : 'Signing you in'}</h1>
+        ${raw(error
+          ? h`<p class="error-box">${message}</p><div><button class="btn primary" id="again">Sign in again</button></div>`
+          : h`<div class="progress" role="progressbar" aria-label="Signing in" aria-valuemin="0" aria-valuemax="${STEPS.length}" aria-valuenow="${collected}">${raw(STEPS.map((_, i) => `<span class="${i < collected ? 'done' : i === now ? 'now' : ''}"></span>`).join(''))}</div>`)}
       </div>
-      <aside class="people"><p class="muted">Each token names one server as its audience, so a token for the HR API is useless at the IT API, and the other way round.</p></aside>
+      ${raw(aboutPortal())}
     </div>`;
   document.getElementById('again')?.addEventListener('click', () => startStep(config, 0));
 }
 
 // --- The signed-in shell ------------------------------------------------------------------
 
+// Managers' portal tokens carry leave:approve; their role also holds the agent's team permissions.
+const isManager = () => state.scopes.hr.has('leave:approve');
+
 function roleOf() {
-  if (state.scopes.hr.has('leave:approve')) return 'Manager';
+  if (isManager()) return 'Manager';
   if (!state.scopes.chat.has('agent:access')) return 'Intern';
   return 'Employee';
 }
@@ -217,7 +229,7 @@ function balanceStrip(b, year) {
 }
 
 async function renderLeave() {
-  const manager = state.scopes.hr.has('leave:approve');
+  const manager = isManager();
   const traceId = trace(); // one trace for the whole page load
   const [me, mine, holidays, team] = await Promise.all([
     api('/hr/api', '/me', { traceId }),
@@ -280,7 +292,7 @@ async function renderLeave() {
 }
 
 function leaveItem(l, asManager) {
-  const decided = l.decided?.chain?.length ? h`<div class="by"><span>decided</span>${raw(chain(l.decided.chain, l.decided.by))}</div>` : '';
+  const decided = l.decided?.chain?.length ? h`<div class="by"><span>decided</span>${raw(chain(l.decided.chain, l.decided.by, { forName: l.decidedByName }))}</div>` : '';
   const canWithdraw = !asManager && ['pending', 'approved'].includes(l.status) && l.start > new Date().toISOString().slice(0, 10);
   return h`
     <div class="item">
@@ -425,7 +437,7 @@ const SUGGESTIONS = [
   'Is the VPN down?',
   'My VPN keeps dropping. Raise a ticket for me.',
 ];
-const MANAGER_SUGGESTIONS = ['What is pending for me?', 'Approve LV-2102'];
+const MANAGER_SUGGESTIONS = ['What is pending for me?'];
 
 const chat = { messages: [], session: null, busy: false, lastAsk: null, approving: null };
 const CHAT_KEY = 'acme.chat';
@@ -449,11 +461,15 @@ async function renderDock() {
     chat.session = await api('/agent', '/session');
   } catch (err) {
     chat.session = null;
+    const notForRole = err.status === 403;
     dock.innerHTML = h`
       <div class="dock-head">${raw(agentHeader('Takes requests from employees and managers'))}</div>
       <div class="locked">
-        <div class="msg notice"><b>The HR agent refused you.</b><p>${err.message}.</p>${raw(traceLink(err.trace))}</div>
-        <p class="muted">Interns use the portal without the HR agent. Your leave and IT tickets work as usual in Leave and IT help.</p>
+        <div class="msg ${notForRole ? 'info' : 'notice'}">
+          <b>${notForRole ? "The HR Agent isn't part of your role" : "The HR Agent can't be reached right now"}</b>
+          <p>${notForRole ? 'Leave and IT help work as usual. Ask your manager if you need the agent.' : 'Leave and IT help work as usual. Try the agent again later.'}</p>
+          ${raw(traceLink(err.trace))}
+        </div>
       </div>
       <div></div>`;
     return;
@@ -474,12 +490,12 @@ function drawDock() {
   saveChat();
   const dock = document.getElementById('dock');
   const s = chat.session;
-  const approvals = Object.entries(s.approvals).map(([kind, a]) => h`<span class="approval-chip ${a.granted ? 'on' : ''}" title="${a.granted ? `Approved: ${a.permissions.join(' ')}` : 'Not approved yet'}">${kind === 'hr' ? 'Leave' : 'IT tickets'}${a.granted ? '' : ': ask first'}</span>`).join('');
-  const suggestions = [...SUGGESTIONS, ...(state.scopes.hr.has('leave:approve') ? MANAGER_SUGGESTIONS : [])];
+  const approvals = Object.entries(s.approvals).map(([kind, a]) => h`<span class="approval-chip ${a.granted ? 'on' : ''}" title="${a.granted ? `Approved: ${a.permissions.map((p) => PERMISSION_NAMES[p] ?? p).join(', ')}` : 'Not approved yet'}">${kind === 'hr' ? 'Leave' : 'IT tickets'}${a.granted ? '' : ': ask first'}</span>`).join('');
+  const suggestions = [...SUGGESTIONS, ...(isManager() ? MANAGER_SUGGESTIONS : [])];
   dock.innerHTML = h`
     <div class="dock-head">
-      ${raw(agentHeader(s.model.startsWith('gemini') ? 'Gemini, acting only with what you approve' : 'Keyword mode, acting only with what you approve'))}
-      <div class="approvals"><span class="muted">You approved:</span>${raw(approvals)}${raw(s.bypass ? '<button class="btn small quiet" id="bypass">Try a bypass</button>' : '')}</div>
+      ${raw(agentHeader('Acts for you only with what you approve'))}
+      <div class="approvals"><span class="muted">You approved:</span>${raw(approvals)}</div>
     </div>
     <div class="messages" id="messages">
       ${raw(chat.messages.length ? chat.messages.map(messageHtml).join('') : h`
@@ -488,8 +504,8 @@ function drawDock() {
       ${raw(chat.busy ? '<div class="msg agent"><div class="thinking">Working on it</div></div>' : '')}
     </div>
     <form class="composer" id="composer">
-      <label class="sr-only" for="ask">Message the HR agent</label>
-      <textarea id="ask" rows="1" placeholder="Ask the HR agent" ${raw(chat.busy ? 'disabled' : '')}></textarea>
+      <label class="sr-only" for="ask">Message the HR Agent</label>
+      <textarea id="ask" rows="1" placeholder="Ask the HR Agent" ${raw(chat.busy ? 'disabled' : '')}></textarea>
       <button class="btn primary" ${raw(chat.busy ? 'disabled' : '')}>Send</button>
     </form>`;
   const list = document.getElementById('messages');
@@ -518,14 +534,15 @@ function drawDock() {
     toast('Approvals forgotten');
     renderDock();
   });
-  document.getElementById('bypass')?.addEventListener('click', bypass);
 }
 
+// Permissions only a manager's role holds. ThunderID never grants them to anyone else, so others don't see them.
+const MANAGER_ONLY = new Set(['hr.team', 'hr.decide']);
 const PERMISSION_NAMES = {
   'hr.plan': 'Plan leave for you',
   'hr.request': 'Request leave for you',
-  'hr.team': "See your team's absences (managers)",
-  'hr.decide': "Decide on your team's leave (managers)",
+  'hr.team': "See your team's absences",
+  'hr.decide': "Decide on your team's leave",
   'it.ticket.create': 'Open IT tickets for you',
   'it.ticket.read': 'Read your IT tickets',
 };
@@ -535,7 +552,7 @@ function stepsHtml(steps) {
   return h`<ul class="steps" aria-label="How this was done">${raw(steps.map((st) => h`
     <li>
       ${raw(chain(st.by, st.for))}
-      <span class="what"><b>${st.server === 'it-agent' ? 'asked the IT agent' : st.tool}</b>${raw(st.server !== 'it-agent' ? h` on ${st.server === 'hr-mcp' ? 'HR MCP' : 'IT MCP'}` : '')}${raw(st.ok ? '' : h` <span class="refused">refused</span>`)}</span>
+      <span class="what"><b>${st.server === 'it-agent' ? 'asked the IT Agent' : st.tool}</b>${raw(st.server !== 'it-agent' ? h` on ${st.server === 'hr-mcp' ? 'HR MCP' : 'IT MCP'}` : '')}${raw(st.ok ? '' : h` <span class="refused">refused</span>`)}</span>
       ${raw(st.ok || !st.note ? '' : h`<span class="refused small">${st.note.replace(/^Refused:\s*/, '')}</span>`)}
       ${raw(stepsHtml(st.steps))}
     </li>`).join(''))}</ul>`;
@@ -544,11 +561,13 @@ function stepsHtml(steps) {
 function messageHtml(m) {
   if (m.from === 'you') return h`<div class="msg you">${m.text}</div>`;
   if (m.from === 'notice') return h`<div class="msg notice">${m.text}${raw(traceLink(m.trace))}</div>`;
+  const manager = isManager();
+  const permissions = m.approval?.permissions.filter((p) => manager || !MANAGER_ONLY.has(p)) ?? [];
   const ask = m.approval && !m.approved ? h`
     <div class="ask-card">
       <b>${m.approval.title}</b>
-      <span class="small">The HR agent asks ThunderID for these. You get only those your role holds:</span>
-      <ul>${raw(m.approval.permissions.map((p) => h`<li>${PERMISSION_NAMES[p] ?? p}</li>`).join(''))}</ul>
+      <span class="small">Let the HR Agent:</span>
+      <ul>${raw(permissions.map((p) => h`<li>${PERMISSION_NAMES[p] ?? p}</li>`).join(''))}</ul>
       <button class="btn primary" data-approve="${m.approval.kind}" data-trace="${m.trace ?? ''}">Approve in ThunderID</button>
     </div>` : '';
   return h`<div class="msg agent"><div class="text">${m.text}</div>${raw(ask)}${raw(stepsHtml(m.steps))}${raw(traceLink(m.trace))}</div>`;
@@ -564,7 +583,7 @@ async function send(text, { retry = false } = {}) {
     chat.messages.push({ from: 'agent', text: r.reply, steps: r.steps, trace: r.trace, approval: r.approval, ask: r.approval ? text : undefined });
     if (r.steps?.some((st) => st.ok)) refreshMain();
   } catch (err) {
-    chat.messages.push({ from: 'notice', text: err.message, trace: err.trace });
+    chat.messages.push({ from: 'notice', text: err.status >= 500 || !err.status ? "The HR Agent couldn't finish that. Try again in a moment." : err.message, trace: err.trace });
   } finally {
     chat.busy = false;
     drawDock();
@@ -590,7 +609,7 @@ async function approvalDone({ ok, kind, trace: traceId }) {
   saveChat();
   const card = chat.messages.findLast((m) => m.approval?.kind === kind && !m.approved);
   if (!ok) {
-    chat.messages.push({ from: 'notice', text: 'Not approved, so the HR agent did nothing.', trace: traceId });
+    chat.messages.push({ from: 'notice', text: 'Not approved, so the HR Agent did nothing.', trace: traceId });
     drawDock();
     return;
   }
@@ -607,21 +626,6 @@ window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || e.data?.type !== 'hr-agent-approval') return;
   approvalDone(e.data);
 });
-
-async function bypass() {
-  chat.messages.push({ from: 'you', text: 'Demo: send my IT token straight to the IT server, skipping the IT agent.' });
-  chat.busy = true;
-  drawDock();
-  try {
-    const r = await api('/agent', '/demo/bypass', { method: 'POST', body: {} });
-    chat.messages.push({ from: 'agent', text: r.reply, steps: r.steps, trace: r.trace });
-  } catch (err) {
-    chat.messages.push({ from: 'notice', text: err.message, trace: err.trace });
-  } finally {
-    chat.busy = false;
-    drawDock();
-  }
-}
 
 // --- Start --------------------------------------------------------------------------------
 

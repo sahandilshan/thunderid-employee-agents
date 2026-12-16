@@ -151,10 +151,10 @@ app.post('/tasks', async (req, res) => {
   ].join(' ');
   try {
     const out = await model.run({ system, history: [], text: String(task ?? ''), context: { person: person?.claims, personName }, execTool });
-    res.json({ trace, reply: out.reply, steps, model: model.kind });
+    res.json({ trace, reply: out.reply, steps });
   } catch (err) {
     log({ trace, kind: 'ERROR', decision: 'INFO', target: 'task', reason: err.message });
-    res.status(500).json({ trace, error: 'task_failed', message: err.message, steps });
+    res.status(500).json({ trace, error: 'task_failed', message: "The IT Agent couldn't finish the task.", steps });
   }
 });
 

@@ -31,7 +31,7 @@ The first start takes a minute while ThunderID imports the sample. Then open:
 
 If a port is taken, change `PORTAL_PORT`, `LOG_CONSOLE_PORT` or `THUNDERID_PORT` in `.env`.
 
-Sign in as one of three people. Their password is `DEMO_PASSWORD` in `.env`.
+Sign in as one of three people. Their password is `DEMO_PASSWORD` in `.env`. The portal doesn't list them, as a real company portal wouldn't.
 
 | Username | Person | Role | What the HR agent may do for them |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Sign in as Maya, open the log console in a second window, and ask the HR agent e
 3. **"Is the VPN down?"** The HR agent asks the IT agent. Both act on their own: service status is not personal.
 4. **"My VPN keeps dropping. Raise a ticket for me."** After Maya approves IT tickets, the HR agent sends the IT agent its own token plus Maya's. The IT agent exchanges Maya's token for one that names both agents and carries only the permission it needs, then opens the ticket. The ticket shows the full chain: IT agent, through the HR agent, for Maya.
 
-Then sign out and sign in as Arjun: ask **"What is pending for me?"** and **"Approve LV-2103"**. Then try Leo: the HR agent refuses him.
+Then sign out and sign in as Arjun: ask **"What is pending for me?"** and **"Approve LV-2103"**. Then try Leo: the HR Agent's panel tells him it isn't part of his role, and the log console shows the refusal.
 
 To show two people side by side, for example Maya asking for leave and Arjun approving it, sign in the second person in a private window or another browser profile. Tabs of one browser window share one ThunderID session, so a second sign-in there stops with a message asking you to sign the first person out.
 
@@ -59,7 +59,7 @@ Under each agent reply, the chain of hands shows who did each step and for whom.
 | Try | Refused by | Why |
 |---|---|---|
 | Sign in as Leo | HR agent | Leo's portal token has no `agent:access` |
-| Set `DEMO_BYPASS=true`, restart, approve IT tickets as Maya, then press **Try a bypass** | IT MCP server | The HR agent sends Maya's IT token straight to the IT server. The token's current actor is the HR agent, and the IT server accepts person tokens only from the IT agent |
+| Approve IT tickets as Maya, then run `./try-bypass.sh maya` | IT MCP server | The HR agent sends Maya's IT token straight to the IT server. The token's current actor is the HR agent, and the IT server accepts person tokens only from the IT agent |
 | Call `GET /hr/api/me/leaves` on the portal with an agent's token | HR server | The REST APIs are for people: tokens from the portal, with no actor |
 | Call the HR MCP server with the IT agent's token | HR server | Wrong audience: the token is for the IT MCP server |
 | As Arjun, ask "Approve the pending request" without naming it | HR agent | The agent approves or rejects only a request named by its ID in your own message, so text it reads elsewhere can't make it decide |
@@ -178,7 +178,6 @@ All settings live in `.env`; see `.env.example`.
 | `DEMO_PASSWORD`, `ADMIN_PASSWORD` | see file | Passwords of the three people and of the ThunderID admin |
 | `HR_AGENT_CLIENT_SECRET`, `IT_AGENT_CLIENT_SECRET` | see file | The agents' client secrets |
 | `LOG_KEY` | see file | Key the services use to send lines to the log console |
-| `DEMO_BYPASS` | `false` | Shows the bypass control in the chat |
 
 ## Repository layout
 
@@ -190,6 +189,7 @@ All settings live in `.env`; see `.env.example`.
 | `hr-agent/`, `it-agent/` | The agents: token handling, tools, and the keyword router used without Gemini |
 | `hr-server/`, `it-server/` | REST API and MCP server of each system, with sample data |
 | `log-console/` | The log console |
+| `reset.sh`, `try-bypass.sh` | Start over; try the shortcut the IT server refuses |
 | `lib/` | Shared code: token checks, the gate every server uses, decision logging, the MCP client, the Gemini loop |
 
 ## Not for production

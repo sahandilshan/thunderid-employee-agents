@@ -1,11 +1,13 @@
 // The HR agent. People chat with it through the portal.
 //
 //   POST /chat        Authorization: the person's chat token (aud hr-agent-chat, agent:access)
-//   GET  /session     what the person has approved, which model runs
+//   GET  /session     what the person has approved
 //   POST /connect     starts an approval: returns ThunderID's authorize URL for this agent's client
 //   GET  /callback    ThunderID sends the code here; the agent keeps the person's token
 //   POST /disconnect  forgets the person's approvals
-//   POST /demo/bypass (DEMO_BYPASS=true) sends the person's IT token straight to the IT MCP server
+//
+// And on the container's own loopback only, for ./try-bypass.sh:
+//   POST /bypass      sends a person's IT token straight to the IT MCP server, which must refuse it
 //
 // Three ways it acts:
 //   own        company_calendar, and asking the IT agent general questions: its own token
@@ -30,14 +32,13 @@ const redirectUri = `${portalUrl}/agent/callback`;
 const hrMcpUrl = env('HR_MCP_URL', 'http://localhost:8000/mcp');
 const itMcpUrl = env('IT_MCP_URL', 'http://localhost:8001/mcp');
 const itAgentUrl = env('IT_AGENT_URL', 'http://localhost:5002');
-const bypassEnabled = process.env.DEMO_BYPASS === 'true';
 const thunder = createClient({ clientId: agents.hr, clientSecret: env('CLIENT_SECRET') });
 const model = createModel({ apiKey: process.env.GEMINI_API_KEY, model: env('GEMINI_MODEL', 'gemini-3.8-flash'), tools, router });
 
 // What a person can approve for this agent. ThunderID grants only what the person's role holds.
 const APPROVALS = {
   hr: { resource: resources.hrMcp, scope: 'hr.plan hr.request hr.team hr.decide', title: 'Leave in the HR system' },
-  it: { resource: resources.itMcp, scope: 'it.ticket.create it.ticket.read', title: 'Your IT tickets, through the IT agent' },
+  it: { resource: resources.itMcp, scope: 'it.ticket.create it.ticket.read', title: 'Your IT tickets, through the IT Agent' },
 };
 const HR_PERSON_TOOLS = { plan_leave: 'hr.plan', request_leave: 'hr.request', team_absence_overview: 'hr.team', decide_leave: 'hr.decide' };
 const PENDING_FOR_MS = 10 * 60 * 1000;
@@ -73,6 +74,7 @@ function sessionOf(claims) {
   if (!sessions.has(claims.sub)) sessions.set(claims.sub, { history: [], tokens: {} });
   const s = sessions.get(claims.sub);
   s.name = claims.name ?? claims.username;
+  s.username = claims.username;
   return s;
 }
 
@@ -153,7 +155,7 @@ app.get('/session', async (req, res) => {
     const t = caller.session.tokens[kind];
     approvals[kind] = { title: APPROVALS[kind].title, granted: Boolean(t), permissions: t ? [...scopes(t.claims)] : [] };
   }
-  res.json({ name: caller.session.name, approvals, model: model.kind, bypass: bypassEnabled });
+  res.json({ name: caller.session.name, approvals });
 });
 
 app.post('/connect', async (req, res) => {
@@ -253,8 +255,10 @@ app.post('/chat', async (req, res) => {
       body: JSON.stringify({ task, ...(personIt ? { subjectToken: personIt.token } : {}) }),
     });
     const body = await r.json().catch(() => ({}));
-    steps.push({ tool: 'task', server: 'it-agent', by: [agents.hr], for: personIt ? claims.sub : null, ok: r.ok, note: r.ok ? undefined : body.message, steps: body.steps ?? [] });
-    return { result: r.ok ? { reply: body.reply } : { refused: body.message ?? `IT agent answered ${r.status}` } };
+    // A refusal (4xx) says why; a failure (5xx) stays in the IT agent's log, not in front of the person.
+    const why = r.status < 500 && body.message ? body.message : "the IT Agent couldn't finish the task";
+    steps.push({ tool: 'task', server: 'it-agent', by: [agents.hr], for: personIt ? claims.sub : null, ok: r.ok, note: r.ok ? undefined : why, steps: body.steps ?? [] });
+    return { result: r.ok ? { reply: body.reply } : { refused: why } };
   }
 
   async function execTool(name, args) {
@@ -268,7 +272,7 @@ app.post('/chat', async (req, res) => {
         const id = String(args.request_id ?? '').toUpperCase();
         if (!(/^LV-\d+$/.test(id) && new RegExp(`\\b${id}\\b`, 'i').test(text))) {
           log({ trace, kind: 'OUT', decision: 'DENY', target: 'hr-mcp decide_leave', mode: 'delegated', sub: claims.sub, reason: `the person's message does not name ${args.request_id}` });
-          return { result: { refused: `I only decide on a request you name in your message, like "Approve ${id || 'LV-2103'}".` } };
+          return { result: { refused: 'I only decide on a request you name by its ID in your message. Ask "What is pending?" to see the IDs.' } };
         }
         args = { ...args, request_id: id };
       }
@@ -308,39 +312,44 @@ app.post('/chat', async (req, res) => {
       const approval = APPROVALS[out.stop.kind];
       log({ trace, kind: 'CONSENT', decision: 'INFO', target: `needed ${out.stop.kind === 'hr' ? 'hr-mcp' : 'it-mcp'}`, sub: claims.sub, detail: `no delegated ${out.stop.kind.toUpperCase()} token for ${who(claims)} (${out.stop.tool})` });
       return res.json({
-        trace, steps, model: model.kind,
+        trace, steps,
         reply: out.stop.kind === 'hr'
           ? 'I need your approval to work with your leave in the HR system.'
-          : 'I need your approval to handle IT tickets for you. The IT agent will act with your authority, not mine.',
+          : 'I need your approval to handle IT tickets for you. The IT Agent will act with your authority, not mine.',
         approval: { kind: out.stop.kind, title: approval.title, permissions: approval.scope.split(' ') },
       });
     }
     remember(session.history, text, out.reply);
-    res.json({ trace, reply: out.reply, steps, model: model.kind });
+    res.json({ trace, reply: out.reply, steps });
   } catch (err) {
     log({ trace, kind: 'ERROR', decision: 'INFO', target: 'chat', reason: err.message });
-    res.status(500).json({ trace, error: 'chat_failed', message: err.message, steps });
+    res.status(500).json({ trace, error: 'chat_failed', message: "The HR Agent couldn't finish that. Try again in a moment.", steps });
   }
-});
-
-// Demo only: what if the HR agent skipped the IT agent and used the person's IT token itself?
-// The IT MCP server refuses it, because the current actor in that token is the HR agent.
-app.post('/demo/bypass', async (req, res) => {
-  if (!bypassEnabled) return res.status(404).json({ error: 'not_found' });
-  const caller = await chatCaller(req, res, 'bypass');
-  if (!caller) return;
-  const { claims, trace, session } = caller;
-  const t = await personToken(session, claims.sub, 'it', trace);
-  if (!t) return res.status(409).json({ trace, message: 'Approve IT tickets first, then try the bypass.' });
-  log({ trace, kind: 'OUT', decision: 'INFO', target: 'it-mcp raise_ticket', mode: 'delegated', sub: claims.sub, act: actChain(t.claims), detail: 'bypass: skipping the IT agent' });
-  const out = await callTool({ url: itMcpUrl, token: t.token, trace, name: 'raise_ticket', args: { title: 'Bypass attempt', category: 'other' }, clientName: 'acme-hr-agent' });
-  res.json({
-    trace, ok: out.ok,
-    reply: out.ok ? 'The IT server accepted the bypass. It should not have.' : `The IT server refused: ${out.text.replace(/^Refused:\s*/, '')}`,
-    steps: [{ tool: 'raise_ticket', server: 'it-mcp', by: actChain(t.claims), for: claims.sub, ok: out.ok, note: out.ok ? undefined : out.text }],
-  });
 });
 
 app.get('/health', (_req, res) => res.json({ ok: true, model: model.kind }));
 const port = Number(env('PORT', '5001'));
-app.listen(port, () => console.log(`[hr-agent] chat on :${port}, model: ${model.kind}, bypass ${bypassEnabled ? 'on' : 'off'}`));
+app.listen(port, () => console.log(`[hr-agent] chat on :${port}, model: ${model.kind}`));
+
+// --- A check you run from a terminal -----------------------------------------------------------
+
+// ./try-bypass.sh asks: what if the HR agent skipped the IT agent and sent a person's IT token to the
+// IT MCP server itself? The IT server refuses, because the current actor in that token is the HR agent.
+// This listens on the container's own loopback, so neither the portal nor a browser can reach it.
+const checks = express();
+checks.use(express.json());
+checks.post('/bypass', async (req, res) => {
+  const username = String(req.body?.username ?? '').toLowerCase();
+  const [sub, session] = [...sessions].find(([id, s]) => s.username === username || id === username) ?? [];
+  if (!session) return res.status(404).json({ message: `${username} has no session with the HR agent. Sign in as ${username} in the portal first.` });
+  const trace = newTrace();
+  const t = await personToken(session, sub, 'it', trace);
+  if (!t) return res.status(409).json({ trace, message: `The HR agent holds no IT ticket approval for ${username}: never given, reset, or expired. As ${username}, ask the agent to raise a ticket and approve it, then run this again.` });
+  log({ trace, kind: 'OUT', decision: 'INFO', target: 'it-mcp raise_ticket', mode: 'delegated', sub, act: actChain(t.claims), detail: 'bypass: skipping the IT agent' });
+  const out = await callTool({ url: itMcpUrl, token: t.token, trace, name: 'raise_ticket', args: { title: 'Bypass attempt', category: 'other' }, clientName: 'acme-hr-agent' });
+  res.json({
+    trace, refused: !out.ok,
+    message: out.ok ? 'The IT server accepted the shortcut. It should have refused it.' : `The IT server refused: ${out.text.replace(/^Refused:\s*/, '')}`,
+  });
+});
+checks.listen(Number(env('CHECKS_PORT', '5091')), '127.0.0.1');

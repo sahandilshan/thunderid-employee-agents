@@ -90,7 +90,6 @@ services:
       IT_AGENT_URL: http://it-agent:5002
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
-      DEMO_BYPASS: ${DEMO_BYPASS:-false}
     depends_on:
       thunderid: { condition: service_healthy }
 

@@ -113,19 +113,19 @@ p { margin: 0; }
 .welcome .brand img { width: 36px; height: 36px; }
 .welcome h1 { font-size: clamp(34px, 4.4vw, 52px); max-width: 15ch; }
 .welcome .lede { font-size: 17px; color: var(--slate); max-width: 46ch; }
-.welcome .people { background: var(--surface); border-left: 1px solid var(--line); padding: 64px clamp(24px, 4vw, 56px); display: flex; flex-direction: column; justify-content: center; gap: 18px; }
-.person-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.person-row:last-of-type { border-bottom: 0; }
-.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--person-wash); color: var(--person); display: grid; place-items: center; font-weight: 750; }
-.person-row .who { font-weight: 700; }
-.person-row code { font: 600 13px/1 var(--font); background: #eef0ec; padding: 2px 6px; border-radius: 4px; }
-.collecting { display: grid; gap: 10px; margin-top: 4px; }
-.collecting .tok { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--surface); }
-.collecting .tok .state { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); }
-.collecting .tok.got .state { border-color: var(--spruce); background: var(--spruce); box-shadow: inset 0 0 0 3px #fff; }
-.collecting .tok.now .state { border-color: var(--spruce); border-right-color: transparent; animation: spin 700ms linear infinite; }
-.collecting .tok .aud { color: var(--mist); font-size: 13px; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.welcome .about { background: var(--surface); border-left: 1px solid var(--line); padding: 64px clamp(24px, 4vw, 56px); display: flex; flex-direction: column; justify-content: center; gap: 30px; }
+.feature { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 16px; max-width: 46ch; }
+.feature h2 { font-size: 17px; margin: 0 0 4px; }
+.feature p { margin: 0; color: var(--slate); }
+.feature .example { margin-top: 12px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.glyph { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.glyph.leave { background: var(--spruce-wash); color: var(--spruce-ink); }
+.glyph.it { background: var(--it-wash); color: #8a5608; }
+.progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 320px; }
+.progress span { height: 4px; border-radius: 2px; background: var(--line); }
+.progress span.done { background: var(--spruce); }
+.progress span.now { background: var(--spruce); opacity: 0.4; animation: pulse 900ms ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: 0.2; } to { opacity: 0.6; } }
 .error-box { border: 1px solid #efc2b8; background: var(--deny-wash); color: #7d2416; border-radius: var(--radius-s); padding: 12px 14px; }
 
 /* --- Shell -------------------------------------------------------------------------------- */
@@ -226,6 +226,8 @@ details.updates ol { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; col
 .msg.agent { align-self: flex-start; }
 .msg.agent .text { white-space: pre-wrap; }
 .msg.notice { align-self: stretch; max-width: none; border: 1px solid #efc2b8; background: var(--deny-wash); color: #7d2416; border-radius: var(--radius-m); padding: 12px 14px; }
+.msg.info { align-self: stretch; max-width: none; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-m); padding: 12px 14px; }
+.msg.info p, .msg.notice p { margin: 4px 0 0; }
 .msg .trace { font-size: 12.5px; color: var(--mist); }
 .msg .trace a { color: var(--slate); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-left: 2px solid var(--line); padding-left: 10px; }
@@ -255,7 +257,7 @@ details.updates ol { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; col
   .shell.dock-open .dock { display: grid; }
   .dock-toggle { display: inline-flex; }
   .welcome { grid-template-columns: minmax(0, 1fr); }
-  .welcome .people { border-left: 0; border-top: 1px solid var(--line); }
+  .welcome .about { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 640px) {
   .topbar { gap: 12px; padding: 0 12px; }

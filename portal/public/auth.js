@@ -9,13 +9,14 @@
 // login_required instead of that person's tokens, and every token is also checked to name one person.
 
 export const OTHER_SESSION = 'otherSession';
+const SIGN_IN_FAILED = "ThunderID couldn't complete the sign-in. Try again.";
 
 const KEY = 'acme.portal';
 
 export const STEPS = [
-  { key: 'hr', label: 'HR API', resource: 'hrApi', scope: 'openid profile email leave:view leave:apply leave:approve', prompt: 'login' },
-  { key: 'it', label: 'IT API', resource: 'itApi', scope: 'ticket:view ticket:create', prompt: 'none' },
-  { key: 'chat', label: 'HR agent chat', resource: 'hrAgentChat', scope: 'agent:access', prompt: 'none' },
+  { key: 'hr', resource: 'hrApi', scope: 'openid profile email leave:view leave:apply leave:approve', prompt: 'login' },
+  { key: 'it', resource: 'itApi', scope: 'ticket:view ticket:create', prompt: 'none' },
+  { key: 'chat', resource: 'hrAgentChat', scope: 'agent:access', prompt: 'none' },
 ];
 
 const read = () => JSON.parse(sessionStorage.getItem(KEY) ?? '{"tokens":{}}');
@@ -85,7 +86,8 @@ export async function handleCallback(config) {
   const flow = stored.flow;
   if (!flow || params.get('state') !== flow.state) return { error: 'This sign-in link is stale. Sign in again.' };
   if (params.get('error') === 'login_required' && flow.index > 0) return fail(stored, OTHER_SESSION);
-  if (params.get('error')) return { error: params.get('error_description') ?? params.get('error') };
+  if (params.get('error') === 'access_denied') return { error: 'Sign-in was cancelled.' };
+  if (params.get('error')) return { error: SIGN_IN_FAILED };
   const step = STEPS[flow.index];
   const res = await fetch(`${config.thunderid}/oauth2/token`, {
     method: 'POST',
@@ -100,7 +102,7 @@ export async function handleCallback(config) {
     }),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) return { error: body.error_description ?? body.error ?? `Token request failed (${res.status})` };
+  if (!res.ok) return { error: SIGN_IN_FAILED };
   const first = stored.idToken ?? stored.tokens.hr;
   const person = first ? claimsOf(first).sub : null;
   if (person && claimsOf(body.access_token).sub !== person) return fail(stored, OTHER_SESSION);
